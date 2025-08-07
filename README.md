@@ -1,97 +1,102 @@
-This is a new [**React Native**](https://reactnative.dev) project, bootstrapped using [`@react-native-community/cli`](https://github.com/react-native-community/cli).
+# Country Explorer
 
-# Getting Started
+A React Native app that allows users to explore countries, view live weather data, save favorites, and trigger local notifications.
 
-> **Note**: Make sure you have completed the [Set Up Your Environment](https://reactnative.dev/docs/set-up-your-environment) guide before proceeding.
+## Current Features
 
-## Step 1: Start Metro
+### 1. Search & View Country Info ✅
+- **Search and select a country**: Users can search for countries using the search bar
+- **Display major cities**: Shows a list of major cities including the capital
+- **Free public API**: Uses the REST Countries API (https://restcountries.com/v3.1)
+- **Recent search history**: Maintains a search history allowing re-selection of previously viewed countries
 
-First, you will need to run **Metro**, the JavaScript build tool for React Native.
+## Features Implemented
 
-To start the Metro dev server, run the following command from the root of your React Native project:
+### Search Screen
+- Real-time country search with API integration
+- Search history with timestamp tracking
+- Clear history functionality
+- Loading states and error handling
+- Beautiful UI with country flags and information
 
-```sh
-# Using npm
-npm start
+### Country Detail Screen
+- Comprehensive country information display
+- Major cities list (including capital cities)
+- Favorite/unfavorite functionality
+- Country flags and detailed statistics
+- Population, currencies, languages, and region information
 
-# OR using Yarn
-yarn start
+### Data Management
+- AsyncStorage for persistent search history
+- Favorites management with add/remove functionality
+- TypeScript interfaces for type safety
+
+## Technical Stack
+
+- **React Native**: 0.80.2
+- **TypeScript**: For type safety
+- **React Navigation**: For screen navigation
+- **Axios**: For API calls
+- **AsyncStorage**: For local data persistence
+- **REST Countries API**: For country data
+
+## Project Structure
+
+```
+src/
+├── types/
+│   └── index.ts          # TypeScript interfaces
+├── services/
+│   ├── api.ts           # API service for country data
+│   └── storage.ts       # Local storage service
+├── screens/
+│   ├── SearchScreen.tsx      # Main search interface
+│   └── CountryDetailScreen.tsx # Country details view
+└── navigation/
+    └── AppNavigator.tsx      # Navigation structure
 ```
 
-## Step 2: Build and run your app
+## API Integration
 
-With Metro running, open a new terminal window/pane from the root of your React Native project, and use one of the following commands to build and run your Android or iOS app:
+The app uses the REST Countries API (https://restcountries.com/v3.1) which provides:
+- Complete country data
+- Flag images
+- Population, capital, region information
+- Currencies and languages
+- Country codes and official names
 
-### Android
+## Getting Started
 
-```sh
-# Using npm
-npm run android
+1. Install dependencies:
+   ```bash
+   npm install
+   ```
 
-# OR using Yarn
-yarn android
-```
+2. Run the app:
+   ```bash
+   # For iOS
+   npm run ios
+   
+   # For Android
+   npm run android
+   ```
 
-### iOS
+## Next Steps
 
-For iOS, remember to install CocoaPods dependencies (this only needs to be run on first clone or after updating native deps).
+The following features are planned for implementation:
+- Weather data integration
+- Local notifications
+- Enhanced favorites management
+- Offline support
+- Advanced filtering and sorting
 
-The first time you create a new project, run the Ruby bundler to install CocoaPods itself:
+## Dependencies
 
-```sh
-bundle install
-```
-
-Then, and every time you update your native dependencies, run:
-
-```sh
-bundle exec pod install
-```
-
-For more information, please visit [CocoaPods Getting Started guide](https://guides.cocoapods.org/using/getting-started.html).
-
-```sh
-# Using npm
-npm run ios
-
-# OR using Yarn
-yarn ios
-```
-
-If everything is set up correctly, you should see your new app running in the Android Emulator, iOS Simulator, or your connected device.
-
-This is one way to run your app — you can also build it directly from Android Studio or Xcode.
-
-## Step 3: Modify your app
-
-Now that you have successfully run the app, let's make changes!
-
-Open `App.tsx` in your text editor of choice and make some changes. When you save, your app will automatically update and reflect these changes — this is powered by [Fast Refresh](https://reactnative.dev/docs/fast-refresh).
-
-When you want to forcefully reload, for example to reset the state of your app, you can perform a full reload:
-
-- **Android**: Press the <kbd>R</kbd> key twice or select **"Reload"** from the **Dev Menu**, accessed via <kbd>Ctrl</kbd> + <kbd>M</kbd> (Windows/Linux) or <kbd>Cmd ⌘</kbd> + <kbd>M</kbd> (macOS).
-- **iOS**: Press <kbd>R</kbd> in iOS Simulator.
-
-## Congratulations! :tada:
-
-You've successfully run and modified your React Native App. :partying_face:
-
-### Now what?
-
-- If you want to add this new React Native code to an existing application, check out the [Integration guide](https://reactnative.dev/docs/integration-with-existing-apps).
-- If you're curious to learn more about React Native, check out the [docs](https://reactnative.dev/docs/getting-started).
-
-# Troubleshooting
-
-If you're having issues getting the above steps to work, see the [Troubleshooting](https://reactnative.dev/docs/troubleshooting) page.
-
-# Learn More
-
-To learn more about React Native, take a look at the following resources:
-
-- [React Native Website](https://reactnative.dev) - learn more about React Native.
-- [Getting Started](https://reactnative.dev/docs/environment-setup) - an **overview** of React Native and how setup your environment.
-- [Learn the Basics](https://reactnative.dev/docs/getting-started) - a **guided tour** of the React Native **basics**.
-- [Blog](https://reactnative.dev/blog) - read the latest official React Native **Blog** posts.
-- [`@facebook/react-native`](https://github.com/facebook/react-native) - the Open Source; GitHub **repository** for React Native.
+- @react-navigation/native: ^6.1.9
+- @react-navigation/stack: ^6.3.20
+- @react-navigation/bottom-tabs: ^6.5.11
+- react-native-screens: ^3.29.0
+- react-native-safe-area-context: ^4.9.0
+- react-native-vector-icons: ^10.0.3
+- @react-native-async-storage/async-storage: ^1.21.0
+- axios: ^1.6.7

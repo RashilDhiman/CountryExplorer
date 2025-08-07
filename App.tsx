@@ -1,28 +1,65 @@
 /**
- * Sample React Native App
- * https://github.com/facebook/react-native
- *
- * @format
+ * Country Explorer App
+ * A React Native app for exploring countries, weather data, and favorites
  */
 
-import { NewAppScreen } from '@react-native/new-app-screen';
-import { StatusBar, StyleSheet, useColorScheme, View } from 'react-native';
+import React, { useEffect } from 'react';
+import { StatusBar, useColorScheme } from 'react-native';
+import { Provider } from 'react-redux';
+import { store } from './src/store';
+import { AppNavigator } from './src/navigation/AppNavigator';
+import { NotificationService } from './src/services/notifications';
+import { LocationService } from './src/services/location';
+import { useAppDispatch, useAppSelector } from './src/hooks/useAppDispatch';
+import { setUserLocation, setLocationPermission } from './src/store/slices/locationSlice';
+import { ErrorBoundary } from './src/components/ErrorBoundary';
 
-function App() {
+const AppContent: React.FC = () => {
+  const dispatch = useAppDispatch();
+  const { colors } = useAppSelector((state) => state.theme);
   const isDarkMode = useColorScheme() === 'dark';
 
+  useEffect(() => {
+    // Initialize notification service
+    NotificationService.init();
+    
+    // Initialize location service
+    initializeLocation();
+  }, []);
+
+  const initializeLocation = async () => {
+    try {
+      const hasPermission = await LocationService.requestLocationPermission();
+      dispatch(setLocationPermission(hasPermission));
+      
+      if (hasPermission) {
+        const location = await LocationService.getCurrentLocation();
+        dispatch(setUserLocation(location));
+      }
+    } catch (error) {
+      console.log('Location initialization failed:', error);
+    }
+  };
+
   return (
-    <View style={styles.container}>
-      <StatusBar barStyle={isDarkMode ? 'light-content' : 'dark-content'} />
-      <NewAppScreen templateFileName="App.tsx" />
-    </View>
+    <>
+      <StatusBar 
+        barStyle={isDarkMode ? 'light-content' : 'dark-content'} 
+        backgroundColor={colors.background}
+      />
+      <AppNavigator />
+    </>
+  );
+};
+
+function App() {
+  return (
+    <ErrorBoundary>
+      <Provider store={store}>
+        <AppContent />
+      </Provider>
+    </ErrorBoundary>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-});
 
 export default App;
