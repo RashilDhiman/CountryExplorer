@@ -3,73 +3,89 @@ import { City } from '../types';
 
 export class NotificationService {
   static init() {
-    // Configure push notification
-    PushNotification.configure({
-      onRegister: function (token) {
-        console.log('TOKEN:', token);
-      },
-      onNotification: function (notification) {
-        console.log('NOTIFICATION:', notification);
-      },
-      permissions: {
-        alert: true,
-        badge: true,
-        sound: true,
-      },
-      popInitialNotification: true,
-      requestPermissions: true,
-    });
+    try {
+      // Configure push notification
+      PushNotification.configure({
+        onRegister: function (token) {
+          console.log('TOKEN:', token);
+        },
+        onNotification: function (notification) {
+          console.log('NOTIFICATION:', notification);
+        },
+        permissions: {
+          alert: true,
+          badge: true,
+          sound: true,
+        },
+        popInitialNotification: true,
+        requestPermissions: true, // Enable Firebase permissions
+      });
+    } catch (error) {
+      console.log('Notification service initialization failed:', error);
+    }
 
     // Create notification channel for Android
-    PushNotification.createChannel(
-      {
-        channelId: 'city-notifications',
-        channelName: 'City Notifications',
-        channelDescription: 'Notifications for city information',
-        playSound: true,
-        soundName: 'default',
-        importance: 4,
-        vibrate: true,
-      },
-      (created) => console.log(`Channel created: ${created}`)
-    );
+    try {
+      PushNotification.createChannel(
+        {
+          channelId: 'city-notifications',
+          channelName: 'City Notifications',
+          channelDescription: 'Notifications for city information',
+          playSound: true,
+          soundName: 'default',
+          importance: 4,
+          vibrate: true,
+        },
+        (created) => console.log(`Channel created: ${created}`)
+      );
+    } catch (error) {
+      console.log('Failed to create notification channel:', error);
+    }
   }
 
   static scheduleCityNotification(city: City, delay: number = 5) {
-    const message = this.generateCityMessage(city);
-    
-    PushNotification.localNotificationSchedule({
-      channelId: 'city-notifications',
-      title: `🌍 ${city.name}`,
-      message: message,
-      date: new Date(Date.now() + delay * 1000), // 5 seconds from now
-      allowWhileIdle: true,
-      repeatType: 'day',
-      id: `city-${city.name}-${Date.now()}`,
-      userInfo: {
-        city: city.name,
-        country: city.country,
-      },
-    });
+    try {
+      const message = this.generateCityMessage(city);
+      
+      PushNotification.localNotificationSchedule({
+        channelId: 'city-notifications',
+        title: `🌍 ${city.name}`,
+        message: message,
+        date: new Date(Date.now() + delay * 1000), // 5 seconds from now
+        allowWhileIdle: true,
+        repeatType: 'day',
+        id: `city-${city.name}-${Date.now()}`,
+        userInfo: {
+          city: city.name,
+          country: city.country,
+        },
+      });
+    } catch (error) {
+      console.log('Failed to schedule notification:', error);
+    }
   }
 
   static showCityNotification(city: City) {
-    const message = this.generateCityMessage(city);
-    
-    PushNotification.localNotification({
-      channelId: 'city-notifications',
-      title: `🌍 ${city.name}`,
-      message: message,
-      playSound: true,
-      soundName: 'default',
-      importance: 'high',
-      priority: 'high',
-      id: `city-${city.name}-${Date.now()}`,
-      userInfo: {
-        city: city.name,
-        country: city.country,
-      },
-    });
+    try {
+      const message = this.generateCityMessage(city);
+      
+      PushNotification.localNotification({
+        channelId: 'city-notifications',
+        title: `🌍 ${city.name}`,
+        message: message,
+        playSound: true,
+        soundName: 'default',
+        importance: 'high',
+        priority: 'high',
+        id: `city-${city.name}-${Date.now()}`,
+        userInfo: {
+          city: city.name,
+          country: city.country,
+        },
+      });
+    } catch (error) {
+      console.log('Failed to show notification:', error);
+    }
   }
 
   private static generateCityMessage(city: City): string {
@@ -91,7 +107,11 @@ export class NotificationService {
   }
 
   static cancelAllNotifications() {
-    PushNotification.cancelAllLocalNotifications();
+    try {
+      PushNotification.cancelAllLocalNotifications();
+    } catch (error) {
+      console.log('Failed to cancel notifications:', error);
+    }
   }
 
   static cancelCityNotification(cityName: string) {

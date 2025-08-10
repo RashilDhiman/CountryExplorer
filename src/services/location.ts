@@ -1,12 +1,18 @@
-import Geolocation from 'react-native-geolocation-service';
+import Geolocation from '@react-native-community/geolocation';
 import { PermissionsAndroid, Platform, Alert } from 'react-native';
 import { UserLocation } from '../types';
 
 export class LocationService {
   static async requestLocationPermission(): Promise<boolean> {
     if (Platform.OS === 'ios') {
-      const auth = await Geolocation.requestAuthorization('whenInUse');
-      return auth === 'granted';
+      // For iOS, we'll check permission status
+      return new Promise((resolve) => {
+        Geolocation.getCurrentPosition(
+          () => resolve(true),
+          () => resolve(false),
+          { enableHighAccuracy: true, timeout: 5000, maximumAge: 10000 }
+        );
+      });
     }
 
     if (Platform.OS === 'android') {

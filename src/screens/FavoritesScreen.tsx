@@ -8,16 +8,27 @@ import {
   TouchableOpacity,
   Image,
   ActivityIndicator,
+  StatusBar,
+  Dimensions,
 } from 'react-native';
+import Icon from 'react-native-vector-icons/MaterialIcons';
 import { StorageService } from '../services/storage';
+import { LoadingSpinner } from '../components/LoadingSpinner';
 import { NotificationService } from '../services/notifications';
-import { City } from '../types';
+import { City, Country } from '../types';
 import { useNavigation } from '@react-navigation/native';
 import { StackNavigationProp } from '@react-navigation/stack';
 import { RootStackParamList } from '../navigation/AppNavigator';
 
+const { width } = Dimensions.get('window');
+
+type FavoriteItem = {
+  type: 'country' | 'city';
+  data: Country | City;
+};
+
 export const FavoritesScreen: React.FC = () => {
-  const [favoriteCities, setFavoriteCities] = useState<City[]>([]);
+  const [favoriteItems, setFavoriteItems] = useState<FavoriteItem[]>([]);
   const [loading, setLoading] = useState(true);
   const heartAnimRefs = useRef<Animated.Value[]>([]);
   const navigation = useNavigation<StackNavigationProp<RootStackParamList>>();
@@ -28,86 +39,227 @@ export const FavoritesScreen: React.FC = () => {
 
   const loadFavorites = async () => {
     setLoading(true);
-    const cities = await StorageService.getFavoriteCities();
-    setFavoriteCities(cities);
-    heartAnimRefs.current = cities.map(() => new Animated.Value(1));
+    try {
+      const [countries, cities] = await Promise.all([
+        StorageService.getFavorites(),
+        StorageService.getFavoriteCities(),
+      ]);
+      
+      const items: FavoriteItem[] = [
+        ...countries.map(country => ({ type: 'country' as const, data: country })),
+        ...cities.map(city => ({ type: 'city' as const, data: city }))
+      ];
+      
+      setFavoriteItems(items);
+      heartAnimRefs.current = items.map(() => new Animated.Value(1));
+    } catch (error) {
+      console.error('Error loading favorites:', error);
+    }
     setLoading(false);
   };
 
-  const removeFavorite = async (city: City, idx: number) => {
-    await StorageService.removeCityFromFavorites(city);
-    await loadFavorites();
-    // Animate heart pop
-    const anim = heartAnimRefs.current[idx];
-    if (anim) {
-      Animated.sequence([
-        Animated.timing(anim, { toValue: 1.5, duration: 120, useNativeDriver: true }),
-        Animated.timing(anim, { toValue: 1, duration: 120, useNativeDriver: true }),
-      ]).start();
+  const removeFavorite = async (item: FavoriteItem, idx: number) => {
+    try {
+      if (item.type === 'country') {
+        const country = item.data as Country;
+        await StorageService.removeFromFavorites(country.cca3);
+      } else {
+        const city = item.data as City;
+        await StorageService.removeCityFromFavorites(city);
+      }
+      await loadFavorites();
+      
+      // Animate heart pop
+      const anim = heartAnimRefs.current[idx];
+      if (anim) {
+        Animated.sequence([
+          Animated.timing(anim, { toValue: 1.5, duration: 120, useNativeDriver: true }),
+          Animated.timing(anim, { toValue: 1, duration: 120, useNativeDriver: true }),
+        ]).start();
+      }
+    } catch (error) {
+      console.error('Error removing favorite:', error);
     }
   };
 
-  const renderCity = ({ item, index }: { item: City; index: number }) => {
+  const renderCountry = (country: Country, index: number) => {
+    const heartAnim = heartAnimRefs.current[index] || new Animated.Value(1);
+    return (
+      <View style={styles.countryCard}>
+        <View style={styles.countryHeader}>
+          <View style={styles.countryInfo}>
+            <Text style={styles.countryName}>{country.name.common}</Text>
+            <Text style={styles.countryRegion}>{country.region}</Text>
+            {country.population && (
+              <Text style={styles.countryPopulation}>
+                {country.population.toLocaleString()} people
+              </Text>
+            )}
+          </View>
+          <TouchableOpacity 
+            style={styles.favoriteButton}
+            onPress={() => removeFavorite({ type: 'country', data: country }, index)}
+          >
+            <Animated.View style={[styles.heartContainer, { transform: [{ scale: heartAnim }] }]}>
+              <Icon name="favorite" size={24} color="#FF3B30" />
+            </Animated.View>
+          </TouchableOpacity>
+        </View>
+
+        <View style={styles.actionButtons}>
+          <TouchableOpacity 
+            style={styles.actionButton}
+            onPress={() => navigation.navigate('CountryDetail', { country })}
+          >
+            <Icon name="info" size={20} color="#007AFF" />
+            <Text style={styles.actionButtonText}>Details</Text>
+          </TouchableOpacity>
+          <TouchableOpacity 
+            style={styles.actionButton}
+            onPress={() => navigation.navigate('Map', { 
+              city: undefined,
+              countryName: country.name.common 
+            })}
+          >
+            <Icon name="map" size={20} color="#007AFF" />
+            <Text style={styles.actionButtonText}>Map</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+    );
+  };
+
+  const renderCity = (city: City, index: number) => {
     const heartAnim = heartAnimRefs.current[index] || new Animated.Value(1);
     return (
       <View style={styles.cityCard}>
-        <View style={styles.cityInfo}>
-          <Text style={styles.cityName}>{item.name}{item.isCapital && <Text style={styles.capitalBadge}> (Capital)</Text>}</Text>
-          <Text style={styles.cityCountry}>{item.country}</Text>
-          {item.population && <Text style={styles.cityPopulation}>Population: {item.population.toLocaleString()}</Text>}
-        </View>
-        <View style={styles.actionButtons}>
-          <TouchableOpacity onPress={() => removeFavorite(item, index)}>
-            <Animated.Text style={[styles.heart, { transform: [{ scale: heartAnim }] }, styles.heartActive]}>❤️</Animated.Text>
-          </TouchableOpacity>
+        <View style={styles.cityHeader}>
+          <View style={styles.cityInfo}>
+            <View style={styles.cityNameContainer}>
+              <Text style={styles.cityName}>{city.name}</Text>
+              {city.isCapital && (
+                <View style={styles.capitalBadge}>
+                  <Text style={styles.capitalText}>Capital</Text>
+                </View>
+              )}
+            </View>
+            <Text style={styles.cityCountry}>{city.country}</Text>
+            {city.population && (
+              <Text style={styles.cityPopulation}>
+                {city.population.toLocaleString()} people
+              </Text>
+            )}
+          </View>
           <TouchableOpacity 
-            style={styles.mapButton}
+            style={styles.favoriteButton}
+            onPress={() => removeFavorite({ type: 'city', data: city }, index)}
+          >
+            <Animated.View style={[styles.heartContainer, { transform: [{ scale: heartAnim }] }]}>
+              <Icon name="favorite" size={24} color="#FF3B30" />
+            </Animated.View>
+          </TouchableOpacity>
+        </View>
+
+        <View style={styles.actionButtons}>
+          <TouchableOpacity 
+            style={styles.actionButton}
             onPress={() => navigation.navigate('Map', { 
-              city: item, 
-              countryName: item.country 
+              city: city, 
+              countryName: city.country 
             })}
           >
-            <Text style={styles.mapButtonText}>🗺️</Text>
+            <Icon name="map" size={20} color="#007AFF" />
+            <Text style={styles.actionButtonText}>Map</Text>
           </TouchableOpacity>
           <TouchableOpacity 
-            style={styles.notificationButton}
-            onPress={() => NotificationService.showCityNotification(item)}
+            style={styles.actionButton}
+            onPress={() => NotificationService.showCityNotification(city)}
           >
-            <Text style={styles.notificationButtonText}>🔔</Text>
+            <Icon name="notifications" size={20} color="#FF9500" />
+            <Text style={styles.actionButtonText}>Notify</Text>
           </TouchableOpacity>
         </View>
-        {item.weather ? (
+
+        {city.weather ? (
           <View style={styles.weatherCard}>
-            <View style={styles.weatherRow}>
-              {item.weather.icon && <Image source={{ uri: `https:${item.weather.icon}` }} style={styles.weatherIcon} />}
-              <Text style={styles.weatherTemp}>{item.weather.temperature}°C</Text>
+            <View style={styles.weatherHeader}>
+              <Text style={styles.weatherTitle}>Current Weather</Text>
             </View>
-            <Text style={styles.weatherCondition}>{item.weather.condition}</Text>
-            <Text style={styles.weatherWind}>Wind: {item.weather.windSpeed} kph</Text>
+            <View style={styles.weatherContent}>
+              <View style={styles.weatherMain}>
+                {city.weather.icon && (
+                  <Image source={{ uri: `https:${city.weather.icon}` }} style={styles.weatherIcon} />
+                )}
+                <View style={styles.weatherInfo}>
+                  <Text style={styles.weatherTemp}>{city.weather.temperature}°C</Text>
+                  <Text style={styles.weatherCondition}>{city.weather.condition}</Text>
+                </View>
+              </View>
+              <View style={styles.weatherDetails}>
+                <View style={styles.weatherDetail}>
+                  <Icon name="air" size={16} color="#8E8E93" />
+                  <Text style={styles.weatherDetailText}>{city.weather.windSpeed} kph</Text>
+                </View>
+              </View>
+            </View>
           </View>
         ) : (
           <View style={styles.weatherCard}>
-            <Text style={styles.weatherCondition}>Weather unavailable</Text>
+            <View style={styles.weatherHeader}>
+              <Text style={styles.weatherTitle}>Weather</Text>
+            </View>
+            <View style={styles.weatherUnavailable}>
+              <Icon name="cloud-off" size={24} color="#C7C7CC" />
+              <Text style={styles.weatherUnavailableText}>Weather unavailable</Text>
+            </View>
           </View>
         )}
       </View>
     );
   };
 
+  const renderItem = ({ item, index }: { item: FavoriteItem; index: number }) => {
+    if (item.type === 'country') {
+      return renderCountry(item.data as Country, index);
+    } else {
+      return renderCity(item.data as City, index);
+    }
+  };
+
   if (loading) {
-    return <ActivityIndicator size="large" color="#007AFF" style={{ marginTop: 40 }} />;
+    return (
+      <View style={styles.loadingContainer}>
+        <StatusBar barStyle="dark-content" backgroundColor="#F8F9FA" />
+        <LoadingSpinner size="large" color="#007AFF" text="Loading favorites..." />
+      </View>
+    );
   }
 
   return (
     <View style={styles.container}>
-      <Text style={styles.title}>Favorite Cities</Text>
-      <FlatList
-        data={favoriteCities}
-        keyExtractor={(item) => `${item.name}-${item.country}`}
-        renderItem={renderCity}
-        contentContainerStyle={styles.list}
-        ListEmptyComponent={<Text style={styles.empty}>No favorite cities yet.</Text>}
-      />
+      <StatusBar barStyle="dark-content" backgroundColor="#F8F9FA" />
+      
+      {favoriteItems.length > 0 ? (
+        <FlatList
+          data={favoriteItems}
+          keyExtractor={(item) => 
+            item.type === 'country' 
+              ? `country-${(item.data as Country).cca3}`
+              : `city-${(item.data as City).name}-${(item.data as City).country}`
+          }
+          renderItem={renderItem}
+          contentContainerStyle={styles.list}
+          showsVerticalScrollIndicator={false}
+        />
+      ) : (
+        <View style={styles.emptyContainer}>
+          <Icon name="favorite-border" size={80} color="#C7C7CC" />
+          <Text style={styles.emptyTitle}>No Favorites</Text>
+          <Text style={styles.emptySubtitle}>
+            Start exploring countries and add them to your favorites
+          </Text>
+        </View>
+      )}
     </View>
   );
 };
@@ -115,131 +267,237 @@ export const FavoritesScreen: React.FC = () => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f5f5f5',
-    paddingTop: 16,
+    backgroundColor: '#F8F9FA',
   },
-  title: {
-    fontSize: 24,
-    fontWeight: 'bold',
-    color: '#333',
-    textAlign: 'center',
-    marginBottom: 16,
+  loadingContainer: {
+    flex: 1,
+    backgroundColor: '#F8F9FA',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  loadingText: {
+    fontSize: 16,
+    color: '#8E8E93',
+    marginTop: 16,
   },
   list: {
-    paddingHorizontal: 16,
-    paddingBottom: 32,
+    paddingHorizontal: 20,
+    paddingTop: 20,
+    paddingBottom: 100,
+  },
+  countryCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    padding: 20,
+    marginBottom: 16,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.08,
+    shadowRadius: 4,
+    elevation: 3,
+  },
+  countryHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    marginBottom: 16,
+  },
+  countryInfo: {
+    flex: 1,
+  },
+  countryName: {
+    fontSize: 20,
+    fontWeight: '700',
+    color: '#000000',
+    marginBottom: 4,
+  },
+  countryRegion: {
+    fontSize: 16,
+    color: '#007AFF',
+    fontWeight: '600',
+    marginBottom: 4,
+  },
+  countryPopulation: {
+    fontSize: 14,
+    color: '#8E8E93',
   },
   cityCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 16,
-    paddingHorizontal: 12,
-    marginVertical: 6,
-    backgroundColor: '#f9f9f9',
-    borderRadius: 10,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    padding: 20,
+    marginBottom: 16,
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
+    shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.08,
-    shadowRadius: 2,
-    elevation: 1,
+    shadowRadius: 4,
+    elevation: 3,
+  },
+  cityHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    marginBottom: 16,
   },
   cityInfo: {
-    flex: 2,
+    flex: 1,
   },
-  cityName: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#333',
-  },
-  capitalBadge: {
-    fontSize: 14,
-    color: '#007AFF',
-    fontWeight: 'bold',
-  },
-  cityCountry: {
-    fontSize: 14,
-    color: '#666',
-    marginTop: 2,
-  },
-  cityPopulation: {
-    fontSize: 12,
-    color: '#999',
-    marginTop: 2,
-  },
-  actionButtons: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginHorizontal: 10,
-  },
-  heart: {
-    fontSize: 28,
-    marginBottom: 8,
-    alignSelf: 'center',
-  },
-  heartActive: {
-    color: '#FF3366',
-    textShadowColor: '#FFB6C1',
-    textShadowOffset: { width: 0, height: 1 },
-    textShadowRadius: 4,
-  },
-  mapButton: {
-    marginLeft: 8,
-    padding: 4,
-  },
-  mapButtonText: {
-    fontSize: 24,
-  },
-  notificationButton: {
-    marginLeft: 8,
-    padding: 4,
-  },
-  notificationButtonText: {
-    fontSize: 20,
-  },
-  weatherCard: {
-    flex: 1.2,
-    alignItems: 'center',
-    backgroundColor: '#fff',
-    borderRadius: 8,
-    padding: 10,
-    marginLeft: 10,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.08,
-    shadowRadius: 2,
-    elevation: 1,
-  },
-  weatherRow: {
+  cityNameContainer: {
     flexDirection: 'row',
     alignItems: 'center',
     marginBottom: 4,
   },
-  weatherIcon: {
-    width: 32,
-    height: 32,
+  cityName: {
+    fontSize: 20,
+    fontWeight: '700',
+    color: '#000000',
     marginRight: 8,
   },
-  weatherTemp: {
-    fontSize: 18,
-    fontWeight: 'bold',
+  capitalBadge: {
+    backgroundColor: '#007AFF',
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 8,
+  },
+  capitalText: {
+    fontSize: 10,
+    fontWeight: '600',
+    color: '#FFFFFF',
+  },
+  cityCountry: {
+    fontSize: 16,
     color: '#007AFF',
+    fontWeight: '600',
+    marginBottom: 4,
+  },
+  cityPopulation: {
+    fontSize: 14,
+    color: '#8E8E93',
+  },
+  favoriteButton: {
+    padding: 8,
+  },
+  heartContainer: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: '#FFE5E5',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  actionButtons: {
+    flexDirection: 'row',
+    marginBottom: 16,
+  },
+  actionButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#F2F2F7',
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 20,
+    marginRight: 12,
+  },
+  actionButtonText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#000000',
+    marginLeft: 6,
+  },
+  weatherCard: {
+    backgroundColor: '#F8F9FA',
+    borderRadius: 12,
+    overflow: 'hidden',
+  },
+  weatherHeader: {
+    backgroundColor: '#E3F2FD',
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+  },
+  weatherTitle: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#007AFF',
+  },
+  weatherContent: {
+    padding: 16,
+  },
+  weatherMain: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  weatherIcon: {
+    width: 48,
+    height: 48,
+    marginRight: 12,
+  },
+  weatherInfo: {
+    flex: 1,
+  },
+  weatherTemp: {
+    fontSize: 24,
+    fontWeight: '700',
+    color: '#000000',
+    marginBottom: 2,
   },
   weatherCondition: {
     fontSize: 14,
-    color: '#333',
-    marginTop: 2,
-    textAlign: 'center',
+    color: '#8E8E93',
   },
-  weatherWind: {
-    fontSize: 12,
-    color: '#666',
-    marginTop: 2,
-    textAlign: 'center',
+  weatherDetails: {
+    flexDirection: 'row',
   },
-  empty: {
+  weatherDetail: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginRight: 16,
+  },
+  weatherDetailText: {
+    fontSize: 14,
+    color: '#8E8E93',
+    marginLeft: 4,
+  },
+  weatherUnavailable: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 16,
+  },
+  weatherUnavailableText: {
+    fontSize: 14,
+    color: '#8E8E93',
+    marginLeft: 8,
+  },
+  emptyContainer: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 40,
+  },
+  emptyTitle: {
+    fontSize: 24,
+    fontWeight: '700',
+    color: '#000000',
+    textAlign: 'center',
+    marginTop: 24,
+    marginBottom: 12,
+  },
+  emptySubtitle: {
     fontSize: 16,
-    color: '#999',
+    color: '#8E8E93',
     textAlign: 'center',
-    marginTop: 40,
+    lineHeight: 24,
+    marginBottom: 32,
+  },
+  exploreButton: {
+    backgroundColor: '#007AFF',
+    paddingHorizontal: 24,
+    paddingVertical: 12,
+    borderRadius: 24,
+  },
+  exploreButtonText: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#FFFFFF',
   },
 });

@@ -10,7 +10,11 @@ import {
   Animated,
   Easing,
   ActivityIndicator,
+  ScrollView,
+  StatusBar,
+  Dimensions,
 } from 'react-native';
+import Icon from 'react-native-vector-icons/MaterialIcons';
 import { StackNavigationProp } from '@react-navigation/stack';
 import { CountryAPI } from '../services/api';
 import { StorageService } from '../services/storage';
@@ -18,6 +22,9 @@ import { WeatherService } from '../services/weather';
 import { NotificationService } from '../services/notifications';
 import { Country, City } from '../types';
 import { RootStackParamList } from '../navigation/AppNavigator';
+import { LoadingSpinner } from '../components/LoadingSpinner';
+
+const { width } = Dimensions.get('window');
 
 interface CountryDetailScreenProps {
   route: {
@@ -38,8 +45,6 @@ export const CountryDetailScreen: React.FC<CountryDetailScreenProps> = ({
   const [loadingWeather, setLoadingWeather] = useState(false);
   const [cityFavorites, setCityFavorites] = useState<{ [key: string]: boolean }>({});
   const heartAnimRefs = useRef<Animated.Value[]>([]);
-
-  // Animation refs for each card
   const animationRefs = useRef<Animated.Value[]>([]);
 
   useEffect(() => {
@@ -57,7 +62,6 @@ export const CountryDetailScreen: React.FC<CountryDetailScreenProps> = ({
   const loadCitiesWithWeather = async () => {
     setLoadingWeather(true);
     const majorCities = CountryAPI.getMajorCities(country);
-    // Fetch weather for each city in parallel
     const citiesWithWeather = await Promise.all(
       majorCities.map(async (city) => {
         const weatherData = await WeatherService.getWeatherForCity(city.name, country.name.common);
@@ -77,7 +81,6 @@ export const CountryDetailScreen: React.FC<CountryDetailScreenProps> = ({
     );
     setCities(citiesWithWeather);
     setLoadingWeather(false);
-    // Initialize animation refs
     animationRefs.current = citiesWithWeather.map(() => new Animated.Value(0));
     animateCards();
   };
@@ -118,7 +121,6 @@ export const CountryDetailScreen: React.FC<CountryDetailScreenProps> = ({
       await StorageService.addCityToFavorites(city);
     }
     setCityFavorites((prev) => ({ ...prev, [key]: !isFav }));
-    // Animate heart pop
     const anim = heartAnimRefs.current[idx];
     if (anim) {
       Animated.sequence([
@@ -152,6 +154,7 @@ export const CountryDetailScreen: React.FC<CountryDetailScreenProps> = ({
     const anim = animationRefs.current[index] || new Animated.Value(1);
     const heartAnim = heartAnimRefs.current[index] || new Animated.Value(1);
     const isFav = cityFavorites[cityKey(item)];
+    
     return (
       <Animated.View
         style={[
@@ -169,62 +172,89 @@ export const CountryDetailScreen: React.FC<CountryDetailScreenProps> = ({
           },
         ]}
       >
-        <View style={styles.cityInfo}>
-          <Text style={styles.cityName}>
-            {item.name}
-            {item.isCapital && <Text style={styles.capitalBadge}> (Capital)</Text>}
-          </Text>
-          <Text style={styles.cityCountry}>{item.country}</Text>
-          {item.population && (
-            <Text style={styles.cityPopulation}>
-              Population: {item.population.toLocaleString()}
-            </Text>
-          )}
-        </View>
-        {/* Action Buttons */}
-        <View style={styles.actionButtons}>
-          <TouchableOpacity onPress={() => toggleCityFavorite(item, index)}>
-            <Animated.Text
-              style={[
-                styles.heart,
-                { transform: [{ scale: heartAnim }] },
-                isFav ? styles.heartActive : null,
-              ]}
-            >
-              {isFav ? '❤️' : '🤍'}
-            </Animated.Text>
-          </TouchableOpacity>
+        <View style={styles.cityHeader}>
+          <View style={styles.cityInfo}>
+            <View style={styles.cityNameContainer}>
+              <Text style={styles.cityName}>{item.name}</Text>
+              {item.isCapital && (
+                <View style={styles.capitalBadge}>
+                  <Text style={styles.capitalText}>Capital</Text>
+                </View>
+              )}
+            </View>
+            <Text style={styles.cityCountry}>{item.country}</Text>
+            {item.population && (
+              <Text style={styles.cityPopulation}>
+                {item.population.toLocaleString()} people
+              </Text>
+            )}
+          </View>
           <TouchableOpacity 
-            style={styles.mapButton}
+            style={styles.favoriteButton}
+            onPress={() => toggleCityFavorite(item, index)}
+          >
+            <Animated.View style={[styles.heartContainer, { transform: [{ scale: heartAnim }] }]}>
+              <Icon 
+                name={isFav ? "favorite" : "favorite-border"} 
+                size={24} 
+                color={isFav ? "#FF3B30" : "#C7C7CC"} 
+              />
+            </Animated.View>
+          </TouchableOpacity>
+        </View>
+
+        <View style={styles.actionButtons}>
+          <TouchableOpacity 
+            style={styles.actionButton}
             onPress={() => navigation.navigate('Map', { 
               city: item, 
               countryName: country.name.common 
             })}
           >
-            <Text style={styles.mapButtonText}>🗺️</Text>
+            <Icon name="map" size={20} color="#007AFF" />
+            <Text style={styles.actionButtonText}>Map</Text>
           </TouchableOpacity>
           <TouchableOpacity 
-            style={styles.notificationButton}
+            style={styles.actionButton}
             onPress={() => NotificationService.showCityNotification(item)}
           >
-            <Text style={styles.notificationButtonText}>🔔</Text>
+            <Icon name="notifications" size={20} color="#FF9500" />
+            <Text style={styles.actionButtonText}>Notify</Text>
           </TouchableOpacity>
         </View>
-        {/* Weather Card */}
+
         {item.weather ? (
           <View style={styles.weatherCard}>
-            <View style={styles.weatherRow}>
-              {item.weather.icon && (
-                <Image source={{ uri: `https:${item.weather.icon}` }} style={styles.weatherIcon} />
-              )}
-              <Text style={styles.weatherTemp}>{item.weather.temperature}°C</Text>
+            <View style={styles.weatherHeader}>
+              <Text style={styles.weatherTitle}>Current Weather</Text>
             </View>
-            <Text style={styles.weatherCondition}>{item.weather.condition}</Text>
-            <Text style={styles.weatherWind}>Wind: {item.weather.windSpeed} kph</Text>
+            <View style={styles.weatherContent}>
+              <View style={styles.weatherMain}>
+                {item.weather.icon && (
+                  <Image source={{ uri: `https:${item.weather.icon}` }} style={styles.weatherIcon} />
+                )}
+                <View style={styles.weatherInfo}>
+                  <Text style={styles.weatherTemp}>{item.weather.temperature}°C</Text>
+                  <Text style={styles.weatherCondition}>{item.weather.condition}</Text>
+                </View>
+              </View>
+              <View style={styles.weatherDetails}>
+                <View style={styles.weatherDetail}>
+                  <Icon name="air" size={16} color="#8E8E93" />
+                  <Text style={styles.weatherDetailText}>{item.weather.windSpeed} kph</Text>
+                </View>
+              </View>
+            </View>
           </View>
         ) : (
           <View style={styles.weatherCard}>
-            <Text style={styles.weatherCondition}>Weather unavailable</Text>
+            <View style={styles.weatherHeader}>
+              <Text style={styles.weatherTitle}>Weather</Text>
+            </View>
+            <View style={styles.weatherUnavailable}>
+              <Icon name="cloud-off" size={24} color="#C7C7CC" />
+              <Text style={styles.weatherUnavailableText}>Weather unavailable</Text>
+            </View>
           </View>
         )}
       </Animated.View>
@@ -232,14 +262,21 @@ export const CountryDetailScreen: React.FC<CountryDetailScreenProps> = ({
   };
 
   return (
-    <View style={styles.container}>
+    <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
+      <StatusBar barStyle="dark-content" backgroundColor="#F8F9FA" />
+      
       {/* Header with Flag and Basic Info */}
       <View style={styles.header}>
-        <Image source={{ uri: country.flags.png }} style={styles.flag} />
+        <View style={styles.flagContainer}>
+          <Image source={{ uri: country.flags.png }} style={styles.flag} />
+        </View>
         <View style={styles.headerInfo}>
           <Text style={styles.countryName}>{country.name.common}</Text>
           <Text style={styles.officialName}>{country.name.official}</Text>
-          <Text style={styles.region}>{country.region}</Text>
+          <View style={styles.regionContainer}>
+            <Icon name="public" size={16} color="#007AFF" />
+            <Text style={styles.region}>{country.region}</Text>
+          </View>
           {country.subregion && (
             <Text style={styles.subregion}>{country.subregion}</Text>
           )}
@@ -248,48 +285,73 @@ export const CountryDetailScreen: React.FC<CountryDetailScreenProps> = ({
           style={[styles.favoriteButton, isFavorite && styles.favoriteButtonActive]}
           onPress={toggleFavorite}
         >
-          <Text style={[styles.favoriteButtonText, isFavorite && styles.favoriteButtonTextActive]}>
-            {isFavorite ? '★' : '☆'}
-          </Text>
+          <Icon 
+            name={isFavorite ? "star" : "star-border"} 
+            size={28} 
+            color={isFavorite ? "#FFD700" : "#C7C7CC"} 
+          />
         </TouchableOpacity>
       </View>
 
       {/* Country Details */}
       <View style={styles.detailsSection}>
-        <Text style={styles.sectionTitle}>Country Information</Text>
-        <View style={styles.detailRow}>
-          <Text style={styles.detailLabel}>Population:</Text>
-          <Text style={styles.detailValue}>{formatPopulation(country.population)}</Text>
+        <View style={styles.sectionHeader}>
+          <Icon name="info" size={20} color="#007AFF" />
+          <Text style={styles.sectionTitle}>Country Information</Text>
         </View>
-        {country.capital && country.capital.length > 0 && (
-          <View style={styles.detailRow}>
-            <Text style={styles.detailLabel}>Capital:</Text>
-            <Text style={styles.detailValue}>{country.capital.join(', ')}</Text>
+        <View style={styles.detailsGrid}>
+          <View style={styles.detailItem}>
+            <Text style={styles.detailLabel}>Population</Text>
+            <Text style={styles.detailValue}>{formatPopulation(country.population)}</Text>
           </View>
-        )}
-        {country.currencies && Object.keys(country.currencies).length > 0 && (
-          <View style={styles.detailRow}>
-            <Text style={styles.detailLabel}>Currencies:</Text>
-            <Text style={styles.detailValue}>{formatCurrencies(country.currencies)}</Text>
+          {country.capital && country.capital.length > 0 && (
+            <View style={styles.detailItem}>
+              <Text style={styles.detailLabel}>Capital</Text>
+              <Text style={styles.detailValue}>{country.capital.join(', ')}</Text>
+            </View>
+          )}
+          {country.currencies && Object.keys(country.currencies).length > 0 && (
+            <View style={styles.detailItem}>
+              <Text style={styles.detailLabel}>Currencies</Text>
+              <Text style={styles.detailValue}>{formatCurrencies(country.currencies)}</Text>
+            </View>
+          )}
+          {country.languages && Object.keys(country.languages).length > 0 && (
+            <View style={styles.detailItem}>
+              <Text style={styles.detailLabel}>Languages</Text>
+              <Text style={styles.detailValue}>{formatLanguages(country.languages)}</Text>
+            </View>
+          )}
+          <View style={styles.detailItem}>
+            <Text style={styles.detailLabel}>Country Code</Text>
+            <Text style={styles.detailValue}>{country.cca2} / {country.cca3}</Text>
           </View>
-        )}
-        {country.languages && Object.keys(country.languages).length > 0 && (
-          <View style={styles.detailRow}>
-            <Text style={styles.detailLabel}>Languages:</Text>
-            <Text style={styles.detailValue}>{formatLanguages(country.languages)}</Text>
-          </View>
-        )}
-        <View style={styles.detailRow}>
-          <Text style={styles.detailLabel}>Country Code:</Text>
-          <Text style={styles.detailValue}>{country.cca2} / {country.cca3}</Text>
         </View>
       </View>
 
       {/* Major Cities Section */}
       <View style={styles.citiesSection}>
-        <Text style={styles.sectionTitle}>Major Cities & Weather</Text>
+        <View style={styles.sectionHeader}>
+          <Icon name="location-city" size={20} color="#007AFF" />
+          <Text style={styles.sectionTitle}>Major Cities & Weather</Text>
+        </View>
+        
+        {!WeatherService.isWeatherAPIConfigured() && (
+          <View style={styles.apiWarning}>
+            <Icon name="warning" size={20} color="#FF9500" />
+            <View style={styles.apiWarningContent}>
+              <Text style={styles.apiWarningText}>Weather API not configured</Text>
+              <Text style={styles.apiWarningSubtext}>
+                Using demo weather data. See WEATHER_API_SETUP.md for setup instructions.
+              </Text>
+            </View>
+          </View>
+        )}
+        
         {loadingWeather ? (
-          <ActivityIndicator size="large" color="#007AFF" style={{ marginVertical: 32 }} />
+          <View style={styles.loadingContainer}>
+            <LoadingSpinner size="large" color="#007AFF" text="Loading weather data..." />
+          </View>
         ) : (
           <FlatList
             data={cities}
@@ -297,227 +359,315 @@ export const CountryDetailScreen: React.FC<CountryDetailScreenProps> = ({
             renderItem={renderCityItem}
             contentContainerStyle={styles.citiesList}
             scrollEnabled={false}
+            nestedScrollEnabled={true}
           />
         )}
       </View>
-    </View>
+    </ScrollView>
   );
 };
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f5f5f5',
+    backgroundColor: '#F8F9FA',
   },
   header: {
     flexDirection: 'row',
-    padding: 16,
-    backgroundColor: 'white',
+    padding: 20,
+    backgroundColor: '#FFFFFF',
     alignItems: 'center',
     borderBottomWidth: 1,
-    borderBottomColor: '#e0e0e0',
+    borderBottomColor: '#E5E5EA',
+  },
+  flagContainer: {
+    marginRight: 16,
+    borderRadius: 12,
+    overflow: 'hidden',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 3,
   },
   flag: {
     width: 80,
     height: 60,
-    borderRadius: 8,
-    marginRight: 16,
   },
   headerInfo: {
     flex: 1,
   },
   countryName: {
     fontSize: 24,
-    fontWeight: 'bold',
-    color: '#333',
+    fontWeight: '700',
+    color: '#000000',
+    marginBottom: 4,
   },
   officialName: {
     fontSize: 14,
-    color: '#666',
-    marginTop: 2,
+    color: '#8E8E93',
+    marginBottom: 8,
   },
-  region: {
-    fontSize: 16,
-    color: '#007AFF',
-    marginTop: 4,
-  },
-  subregion: {
-    fontSize: 14,
-    color: '#999',
-    marginTop: 2,
-  },
-  favoriteButton: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: '#f0f0f0',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  favoriteButtonActive: {
-    backgroundColor: '#FFD700',
-  },
-  favoriteButtonText: {
-    fontSize: 20,
-    color: '#999',
-  },
-  favoriteButtonTextActive: {
-    color: '#FF8C00',
-  },
-  detailsSection: {
-    backgroundColor: 'white',
-    margin: 16,
-    padding: 16,
-    borderRadius: 8,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 2,
-    elevation: 2,
-  },
-  sectionTitle: {
-    fontSize: 20,
-    fontWeight: 'bold',
-    color: '#333',
-    marginBottom: 16,
-  },
-  detailRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    marginBottom: 12,
-  },
-  detailLabel: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#333',
-    flex: 1,
-  },
-  detailValue: {
-    fontSize: 16,
-    color: '#666',
-    flex: 2,
-    textAlign: 'right',
-  },
-  citiesSection: {
-    backgroundColor: 'white',
-    margin: 16,
-    padding: 16,
-    borderRadius: 8,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 2,
-    elevation: 2,
-  },
-  citiesList: {
-    paddingTop: 8,
-  },
-  cityCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 16,
-    paddingHorizontal: 12,
-    marginVertical: 6,
-    backgroundColor: '#f9f9f9',
-    borderRadius: 10,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.08,
-    shadowRadius: 2,
-    elevation: 1,
-  },
-  cityInfo: {
-    flex: 2,
-  },
-  cityName: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#333',
-  },
-  capitalBadge: {
-    fontSize: 14,
-    color: '#007AFF',
-    fontWeight: 'bold',
-  },
-  cityCountry: {
-    fontSize: 14,
-    color: '#666',
-    marginTop: 2,
-  },
-  cityPopulation: {
-    fontSize: 12,
-    color: '#999',
-    marginTop: 2,
-  },
-  weatherCard: {
-    flex: 1.2,
-    alignItems: 'center',
-    backgroundColor: '#fff',
-    borderRadius: 8,
-    padding: 10,
-    marginLeft: 10,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.08,
-    shadowRadius: 2,
-    elevation: 1,
-  },
-  weatherRow: {
+  regionContainer: {
     flexDirection: 'row',
     alignItems: 'center',
     marginBottom: 4,
   },
-  weatherIcon: {
-    width: 32,
-    height: 32,
+  region: {
+    fontSize: 16,
+    color: '#007AFF',
+    fontWeight: '600',
+    marginLeft: 6,
+  },
+  subregion: {
+    fontSize: 14,
+    color: '#8E8E93',
+  },
+  favoriteButton: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: '#F2F2F7',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  favoriteButtonActive: {
+    backgroundColor: '#FFF9C4',
+  },
+  detailsSection: {
+    backgroundColor: '#FFFFFF',
+    margin: 20,
+    padding: 20,
+    borderRadius: 16,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.08,
+    shadowRadius: 4,
+    elevation: 3,
+  },
+  sectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 20,
+  },
+  sectionTitle: {
+    fontSize: 20,
+    fontWeight: '700',
+    color: '#000000',
+    marginLeft: 8,
+  },
+  detailsGrid: {
+    gap: 16,
+  },
+  detailItem: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    paddingVertical: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F2F2F7',
+  },
+  detailLabel: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#000000',
+    flex: 1,
+  },
+  detailValue: {
+    fontSize: 16,
+    color: '#8E8E93',
+    flex: 2,
+    textAlign: 'right',
+  },
+  citiesSection: {
+    backgroundColor: '#FFFFFF',
+    margin: 20,
+    padding: 20,
+    borderRadius: 16,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.08,
+    shadowRadius: 4,
+    elevation: 3,
+    marginBottom: 100,
+  },
+  citiesList: {
+    gap: 16,
+  },
+  cityCard: {
+    backgroundColor: '#F8F9FA',
+    borderRadius: 16,
+    padding: 20,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.05,
+    shadowRadius: 2,
+    elevation: 2,
+  },
+  cityHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    marginBottom: 16,
+  },
+  cityInfo: {
+    flex: 1,
+  },
+  cityNameContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 4,
+  },
+  cityName: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#000000',
     marginRight: 8,
   },
-  weatherTemp: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: '#007AFF',
+  capitalBadge: {
+    backgroundColor: '#007AFF',
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 8,
   },
-  weatherCondition: {
+  capitalText: {
+    fontSize: 10,
+    fontWeight: '600',
+    color: '#FFFFFF',
+  },
+  cityCountry: {
     fontSize: 14,
-    color: '#333',
-    marginTop: 2,
-    textAlign: 'center',
+    color: '#007AFF',
+    fontWeight: '600',
+    marginBottom: 4,
   },
-  weatherWind: {
+  cityPopulation: {
     fontSize: 12,
-    color: '#666',
-    marginTop: 2,
-    textAlign: 'center',
+    color: '#8E8E93',
+  },
+  heartContainer: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: '#FFE5E5',
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   actionButtons: {
     flexDirection: 'row',
+    marginBottom: 16,
+  },
+  actionButton: {
+    flexDirection: 'row',
     alignItems: 'center',
-    marginHorizontal: 10,
+    backgroundColor: '#F2F2F7',
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 20,
+    marginRight: 12,
   },
-  heart: {
-    fontSize: 28,
-    marginBottom: 8,
-    alignSelf: 'center',
+  actionButtonText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#000000',
+    marginLeft: 6,
   },
-  heartActive: {
-    color: '#FF3366',
-    textShadowColor: '#FFB6C1',
-    textShadowOffset: { width: 0, height: 1 },
-    textShadowRadius: 4,
+  weatherCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 12,
+    overflow: 'hidden',
   },
-  mapButton: {
-    marginLeft: 8,
-    padding: 4,
+  weatherHeader: {
+    backgroundColor: '#E3F2FD',
+    paddingHorizontal: 16,
+    paddingVertical: 8,
   },
-  mapButtonText: {
+  weatherTitle: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#007AFF',
+  },
+  weatherContent: {
+    padding: 16,
+  },
+  weatherMain: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  weatherIcon: {
+    width: 48,
+    height: 48,
+    marginRight: 12,
+  },
+  weatherInfo: {
+    flex: 1,
+  },
+  weatherTemp: {
     fontSize: 24,
+    fontWeight: '700',
+    color: '#000000',
+    marginBottom: 2,
   },
-  notificationButton: {
+  weatherCondition: {
+    fontSize: 14,
+    color: '#8E8E93',
+  },
+  weatherDetails: {
+    flexDirection: 'row',
+  },
+  weatherDetail: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginRight: 16,
+  },
+  weatherDetailText: {
+    fontSize: 14,
+    color: '#8E8E93',
+    marginLeft: 4,
+  },
+  weatherUnavailable: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 16,
+  },
+  weatherUnavailableText: {
+    fontSize: 14,
+    color: '#8E8E93',
     marginLeft: 8,
-    padding: 4,
   },
-  notificationButtonText: {
-    fontSize: 20,
+  apiWarning: {
+    flexDirection: 'row',
+    backgroundColor: '#FFF3CD',
+    borderColor: '#FFEAA7',
+    borderWidth: 1,
+    borderRadius: 12,
+    padding: 16,
+    marginBottom: 20,
+    alignItems: 'center',
+  },
+  apiWarningContent: {
+    flex: 1,
+    marginLeft: 12,
+  },
+  apiWarningText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#856404',
+  },
+  apiWarningSubtext: {
+    fontSize: 12,
+    color: '#856404',
+    marginTop: 4,
+  },
+  loadingContainer: {
+    alignItems: 'center',
+    paddingVertical: 40,
+  },
+  loadingText: {
+    fontSize: 16,
+    color: '#8E8E93',
+    marginTop: 16,
   },
 }); 

@@ -4,6 +4,8 @@
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
 
     <application
       android:name=".MainApplication"
@@ -26,12 +28,13 @@
         </intent-filter>
       </activity>
       
-      <!-- Change the value to true to enable pop-up for in foreground on receiving remote notifications (optional) -->
-      <meta-data  android:name="com.dieam.reactnativepushnotification.notification_foreground"
-                  android:value="false"/>
-      <!-- Change the value to true to enable pop-up for in foreground on receiving remote notifications (optional) -->
-      <meta-data  android:name="com.dieam.reactnativepushnotification.notification_color"
-                  android:resource="@color/white"/> <!-- or @android:color/{name} to use a standard color -->
+      <!-- Firebase Push Notification Configuration -->
+      <meta-data
+          android:name="com.dieam.reactnativepushnotification.notification_foreground"
+          android:value="false"/>
+      <meta-data
+          android:name="com.dieam.reactnativepushnotification.notification_color"
+          android:resource="@color/white"/>
 
       <receiver android:name="com.dieam.reactnativepushnotification.modules.RNPushNotificationActions" />
       <receiver android:name="com.dieam.reactnativepushnotification.modules.RNPushNotificationPublisher" />
@@ -45,12 +48,18 @@
           </intent-filter>
       </receiver>
 
+      <!-- Firebase Messaging Service -->
       <service
           android:name="com.dieam.reactnativepushnotification.modules.RNPushNotificationListenerService"
-          android:exported="false" >
+          android:exported="false">
           <intent-filter>
               <action android:name="com.google.firebase.MESSAGING_EVENT" />
           </intent-filter>
       </service>
+      
+      <!-- Google Maps API Key -->
+      <meta-data
+          android:name="com.google.android.geo.API_KEY"
+          android:value="@string/google_maps_key"/>
     </application>
 </manifest>

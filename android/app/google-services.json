@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "332270980037",
+    "project_id": "countryexplorer-6a7c6",
+    "storage_bucket": "countryexplorer-6a7c6.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:332270980037:android:b3dc9122ab394389fe59ac",
+        "android_client_info": {
+          "package_name": "com.countryexplorer"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDi5yBmGDk212osk-ezRaSCyBYKSRL0RYQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
